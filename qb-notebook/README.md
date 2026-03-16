@@ -15,17 +15,7 @@ A QBCore notebook resource where the notebook is a real inventory item, opens a 
 3. Add item to `qb-core/shared/items.lua`:
 
 ```lua
-['notebook'] = {
-    ['name'] = 'notebook',
-    ['label'] = 'Notebook',
-    ['weight'] = 100,
-    ['type'] = 'item',
-    ['image'] = 'notebook.png',
-    ['unique'] = true,
-    ['useable'] = true,
-    ['shouldClose'] = true,
-    ['description'] = 'A notebook for writing and sharing notes.'
-},
+notebook                    = { name = 'notebook', label = 'Notebook', weight = 100, type = 'item', image = 'notebook.png', unique = true, useable = true, shouldClose = true, description = 'A notebook for writing and sharing notes.' },
 ```
 
 4. Make sure you have a notebook image in your inventory image folder.

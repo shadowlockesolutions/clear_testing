@@ -1,7 +1,26 @@
 local QBCore = exports['qb-core']:GetCoreObject()
 
 local function createNotebookId(src)
-    return ('NB-%s-%s-%s'):format(src, os.time(), math.random(10000, 99999))
+    return ('NB-%s-%s-%s'):format(src, os.time(), math.random(100000, 999999))
+end
+
+local function setNotebookInfo(source, player, item, info)
+    local ok = pcall(function()
+        exports['qb-inventory']:SetItemData(source, item.name, 'info', info, item.slot)
+    end)
+
+    if ok then
+        return true
+    end
+
+    local items = player.PlayerData.items or {}
+    if not items[item.slot] then
+        return false
+    end
+
+    items[item.slot].info = info
+    player.Functions.SetPlayerData('items', items)
+    return true
 end
 
 local function getNotebookItem(player, notebookId, slot)
@@ -44,7 +63,11 @@ QBCore.Functions.CreateUseableItem(Config.ItemName, function(source, item)
         notebookId = createNotebookId(source)
         info.notebookId = notebookId
 
-        exports['qb-inventory']:SetItemData(source, item.name, 'info', info, item.slot)
+        local metadataSet = setNotebookInfo(source, Player, item, info)
+        if not metadataSet then
+            TriggerClientEvent('QBCore:Notify', source, 'Unable to prepare this notebook item.', 'error')
+            return
+        end
     end
 
     local content = MySQL.scalar.await('SELECT content FROM notebook_notes WHERE notebook_id = ?', { notebookId }) or ''
@@ -64,7 +87,7 @@ RegisterNetEvent('qb-notebook:server:SaveNote', function(data)
     if type(data) ~= 'table' then return end
 
     local notebookId = data.notebookId
-    local slot = data.slot
+    local slot = tonumber(data.slot)
     local content = tostring(data.content or '')
 
     if not notebookId or notebookId == '' then return end
@@ -138,8 +161,11 @@ RegisterNetEvent('qb-notebook:server:ShareNotebook', function(data)
         return
     end
 
-    TriggerClientEvent('inventory:client:ItemBox', src, QBCore.Shared.Items[Config.ItemName], 'remove', 1)
-    TriggerClientEvent('inventory:client:ItemBox', targetId, QBCore.Shared.Items[Config.ItemName], 'add', 1)
+    local notebookDef = QBCore.Shared.Items[Config.ItemName]
+    if notebookDef then
+        TriggerClientEvent('inventory:client:ItemBox', src, notebookDef, 'remove', 1)
+        TriggerClientEvent('inventory:client:ItemBox', targetId, notebookDef, 'add', 1)
+    end
 
     TriggerClientEvent('QBCore:Notify', src, 'You handed over your notebook.', 'success')
     TriggerClientEvent('QBCore:Notify', targetId, ('You received a notebook from %s.'):format(GetPlayerName(src) or 'someone'), 'success')
