@@ -1,0 +1,86 @@
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.notebook-card {
+  width: min(900px, 92vw);
+  height: min(700px, 85vh);
+  background: #efe8d2;
+  border: 2px solid #3e3425;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  padding: 16px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+}
+
+header h1 {
+  margin: 0;
+}
+
+#notebook-id {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+#content {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 1px solid #9c8d63;
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  background: #fefcf2;
+}
+
+footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+input,
+button {
+  height: 38px;
+  border: 1px solid #6f6243;
+  border-radius: 6px;
+  padding: 0 12px;
+}
+
+#target-id {
+  width: 180px;
+}
+
+button {
+  background: #5b4f34;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}

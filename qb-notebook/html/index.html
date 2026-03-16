@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notebook</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="app" class="hidden">
+    <section class="notebook-card">
+      <header>
+        <h1>Notebook</h1>
+        <p id="notebook-id"></p>
+      </header>
+
+      <textarea id="content" placeholder="Write your notes here..."></textarea>
+
+      <footer>
+        <input id="target-id" type="number" min="1" placeholder="Share to server ID" />
+        <button id="share">Share Notebook</button>
+        <button id="save">Save</button>
+        <button id="close">Close</button>
+      </footer>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
