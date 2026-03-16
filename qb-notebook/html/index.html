@@ -9,19 +9,42 @@
 <body>
   <main id="app" class="hidden">
     <section class="notebook-card">
-      <header>
-        <h1>Notebook</h1>
-        <p id="notebook-id"></p>
+      <header class="topbar">
+        <div>
+          <h1>Notebook</h1>
+          <p id="notebook-id"></p>
+        </div>
+        <button id="close">Close</button>
       </header>
 
-      <textarea id="content" placeholder="Write your notes here..."></textarea>
+      <section class="workspace">
+        <aside class="index-panel">
+          <div class="index-header">
+            <h2>Index</h2>
+            <button id="new-page">+ Page</button>
+          </div>
+          <ul id="page-list"></ul>
+          <button id="delete-page" class="danger">Delete Selected Page</button>
+        </aside>
 
-      <footer>
-        <input id="target-id" type="number" min="1" placeholder="Share to server ID" />
-        <button id="share">Share Notebook</button>
-        <button id="save">Save</button>
-        <button id="close">Close</button>
-      </footer>
+        <section class="editor-panel">
+          <input id="page-title" type="text" placeholder="Page header/title" />
+          <textarea id="content" placeholder="Write your notes here..."></textarea>
+
+          <div class="actions">
+            <button id="save">Save Notebook</button>
+            <button id="create-note-item">Create Sharable Note Item</button>
+          </div>
+        </section>
+      </section>
+
+      <section id="import-offer" class="import-offer hidden">
+        <p id="import-summary"></p>
+        <div>
+          <button id="import-note">Import into Notebook</button>
+          <button id="dismiss-import">Dismiss</button>
+        </div>
+      </section>
     </section>
   </main>
 

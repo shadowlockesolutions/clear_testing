@@ -1,16 +1,27 @@
 local QBCore = exports['qb-core']:GetCoreObject()
 
-
 AddEventHandler('onResourceStart', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    print(('[qb-notebook] started. item=%s'):format(Config.ItemName))
+    print(('[qb-notebook] started. notebook=%s note=%s'):format(Config.ItemName, Config.NoteItemName))
 end)
 
 local function createNotebookId(src)
     return ('NB-%s-%s-%s'):format(src, os.time(), math.random(100000, 999999))
 end
 
-local function setNotebookInfo(source, player, item, info)
+local function createPageId()
+    return ('PAGE-%s-%s'):format(os.time(), math.random(100000, 999999))
+end
+
+local function truncate(value, maxLength)
+    value = tostring(value or '')
+    if #value > maxLength then
+        return value:sub(1, maxLength)
+    end
+    return value
+end
+
+local function setItemInfo(source, player, item, info)
     local ok = pcall(function()
         exports['qb-inventory']:SetItemData(source, item.name, 'info', info, item.slot)
     end)
@@ -27,6 +38,17 @@ local function setNotebookInfo(source, player, item, info)
     items[item.slot].info = info
     player.Functions.SetPlayerData('items', items)
     return true
+end
+
+local function getItemByNameAndSlot(player, itemName, slot)
+    local items = player.PlayerData.items or {}
+    local slottedItem = items[slot]
+
+    if slottedItem and slottedItem.name == itemName then
+        return slottedItem
+    end
+
+    return nil
 end
 
 local function getNotebookItem(player, notebookId, slot)
@@ -48,14 +70,70 @@ local function getNotebookItem(player, notebookId, slot)
     return nil
 end
 
-local function upsertNotebook(noteId, content)
+local function normalizePages(rawPages)
+    local pages = {}
+
+    if type(rawPages) == 'table' then
+        for index, page in ipairs(rawPages) do
+            if index > Config.MaxPages then break end
+            if type(page) == 'table' then
+                pages[#pages + 1] = {
+                    id = truncate(page.id ~= '' and page.id or createPageId(), 64),
+                    title = truncate(page.title ~= '' and page.title or ('Page %s'):format(index), Config.MaxTitleLength),
+                    content = truncate(page.content or '', Config.MaxCharacters)
+                }
+            end
+        end
+    end
+
+    if #pages == 0 then
+        pages[1] = {
+            id = createPageId(),
+            title = 'Page 1',
+            content = ''
+        }
+    end
+
+    return pages
+end
+
+local function getNotebookPages(notebookId)
+    local raw = MySQL.scalar.await('SELECT pages FROM notebook_notes WHERE notebook_id = ?', { notebookId })
+
+    if raw and raw ~= '' then
+        local decoded = json.decode(raw)
+        if type(decoded) == 'table' then
+            return normalizePages(decoded)
+        end
+    end
+
+    local legacyContent = MySQL.scalar.await('SELECT content FROM notebook_notes WHERE notebook_id = ?', { notebookId })
+    if legacyContent and legacyContent ~= '' then
+        return normalizePages({
+            {
+                id = createPageId(),
+                title = 'Imported Page',
+                content = legacyContent
+            }
+        })
+    end
+
+    return normalizePages({})
+end
+
+local function saveNotebookPages(notebookId, pages)
+    local normalized = normalizePages(pages)
+    local encoded = json.encode(normalized)
+
     local sql = [[
-        INSERT INTO notebook_notes (notebook_id, content)
+        INSERT INTO notebook_notes (notebook_id, pages)
         VALUES (?, ?)
-        ON DUPLICATE KEY UPDATE content = VALUES(content), updated_at = CURRENT_TIMESTAMP
+        ON DUPLICATE KEY UPDATE pages = VALUES(pages), updated_at = CURRENT_TIMESTAMP
     ]]
 
-    MySQL.insert.await(sql, { noteId, content })
+    MySQL.insert.await(sql, { notebookId, encoded })
+
+    return normalized
 end
 
 QBCore.Functions.CreateUseableItem(Config.ItemName, function(source, item)
@@ -74,42 +152,48 @@ QBCore.Functions.CreateUseableItem(Config.ItemName, function(source, item)
         notebookId = createNotebookId(source)
         info.notebookId = notebookId
 
-        local metadataSet = setNotebookInfo(source, Player, item, info)
+        local metadataSet = setItemInfo(source, Player, item, info)
         if not metadataSet then
             TriggerClientEvent('QBCore:Notify', source, 'Unable to prepare this notebook item.', 'error')
             return
         end
     end
 
-    local content = MySQL.scalar.await('SELECT content FROM notebook_notes WHERE notebook_id = ?', { notebookId }) or ''
-
-    if not notebookId then
-        TriggerClientEvent('QBCore:Notify', source, 'Notebook ID could not be generated.', 'error')
-        return
-    end
+    local pages = getNotebookPages(notebookId)
 
     TriggerClientEvent('qb-notebook:client:OpenNotebook', source, {
         notebookId = notebookId,
         slot = item.slot,
-        content = content
+        pages = pages
     })
 end)
 
-RegisterNetEvent('qb-notebook:server:SaveNote', function(data)
+QBCore.Functions.CreateUseableItem(Config.NoteItemName, function(source, item)
+    local info = item and item.info or {}
+
+    if type(info.noteContent) ~= 'string' or info.noteContent == '' then
+        TriggerClientEvent('QBCore:Notify', source, 'This note is empty or invalid.', 'error')
+        return
+    end
+
+    TriggerClientEvent('qb-notebook:client:HandleNoteItem', source, {
+        slot = item.slot,
+        title = truncate(info.noteTitle or 'Imported Note', Config.MaxTitleLength),
+        content = truncate(info.noteContent, Config.MaxCharacters)
+    })
+end)
+
+RegisterNetEvent('qb-notebook:server:SaveNotebook', function(data)
     local src = source
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player then return end
-
     if type(data) ~= 'table' then return end
 
     local notebookId = data.notebookId
     local slot = tonumber(data.slot)
-    local content = tostring(data.content or '')
+    local pages = data.pages
 
     if not notebookId or notebookId == '' then return end
-    if #content > Config.MaxCharacters then
-        content = content:sub(1, Config.MaxCharacters)
-    end
 
     if Config.RequireNotebookForSave then
         local item = getNotebookItem(Player, notebookId, slot)
@@ -119,70 +203,112 @@ RegisterNetEvent('qb-notebook:server:SaveNote', function(data)
         end
     end
 
-    upsertNotebook(notebookId, content)
+    local normalized = saveNotebookPages(notebookId, pages)
+    TriggerClientEvent('qb-notebook:client:NotebookSaved', src, normalized)
     TriggerClientEvent('QBCore:Notify', src, 'Notebook saved.', 'success')
 end)
 
-RegisterNetEvent('qb-notebook:server:ShareNotebook', function(data)
+RegisterNetEvent('qb-notebook:server:CreateNoteItem', function(data)
     local src = source
     local Player = QBCore.Functions.GetPlayer(src)
     if not Player then return end
-
     if type(data) ~= 'table' then return end
 
-    local targetId = tonumber(data.targetId)
     local notebookId = data.notebookId
     local slot = tonumber(data.slot)
+    local title = truncate(data.title or 'Shared Note', Config.MaxTitleLength)
+    local content = truncate(data.content or '', Config.MaxCharacters)
 
-    if not targetId or not notebookId then return end
-
-    local Target = QBCore.Functions.GetPlayer(targetId)
-    if not Target then
-        TriggerClientEvent('QBCore:Notify', src, 'Target player is not online.', 'error')
+    if not notebookId or notebookId == '' or content == '' then
+        TriggerClientEvent('QBCore:Notify', src, 'Cannot create a blank shared note item.', 'error')
         return
     end
 
-    local srcPed = GetPlayerPed(src)
-    local targetPed = GetPlayerPed(targetId)
-
-    if not srcPed or not targetPed then
-        TriggerClientEvent('QBCore:Notify', src, 'Unable to verify nearby player.', 'error')
+    local notebookItem = getNotebookItem(Player, notebookId, slot)
+    if not notebookItem then
+        TriggerClientEvent('QBCore:Notify', src, 'You do not have that notebook.', 'error')
         return
     end
 
-    local srcCoords = GetEntityCoords(srcPed)
-    local targetCoords = GetEntityCoords(targetPed)
+    local info = {
+        noteTitle = title,
+        noteContent = content,
+        sourceNotebookId = notebookId,
+        createdAt = os.time()
+    }
 
-    if #(srcCoords - targetCoords) > Config.ShareDistance then
-        TriggerClientEvent('QBCore:Notify', src, 'Player is too far away.', 'error')
-        return
-    end
-
-    local item = getNotebookItem(Player, notebookId, slot)
-    if not item then
-        TriggerClientEvent('QBCore:Notify', src, 'Notebook could not be found in your inventory.', 'error')
-        return
-    end
-
-    local removed = Player.Functions.RemoveItem(Config.ItemName, 1, item.slot)
-    if not removed then
-        TriggerClientEvent('QBCore:Notify', src, 'Failed to remove notebook from your inventory.', 'error')
-        return
-    end
-
-    local added = Target.Functions.AddItem(Config.ItemName, 1, false, item.info)
+    local added = Player.Functions.AddItem(Config.NoteItemName, 1, false, info)
     if not added then
-        Player.Functions.AddItem(Config.ItemName, 1, item.slot, item.info)
-        TriggerClientEvent('QBCore:Notify', src, 'Target inventory is full.', 'error')
+        TriggerClientEvent('QBCore:Notify', src, 'No inventory space for note item.', 'error')
         return
     end
 
-    local notebookDef = QBCore.Shared.Items[Config.ItemName]
-    if notebookDef then
-        TriggerClientEvent('inventory:client:ItemBox', src, notebookDef, 'remove', 1)
-        TriggerClientEvent('inventory:client:ItemBox', targetId, notebookDef, 'add', 1)
+    local itemDef = QBCore.Shared.Items[Config.NoteItemName]
+    if itemDef then
+        TriggerClientEvent('inventory:client:ItemBox', src, itemDef, 'add', 1)
     end
 
-    TriggerClientEvent('QBCore:Notify', src, 'You handed over your notebook.', 'success')
-    TriggerClientEvent('QBCore:Notify', targetId, ('You received a notebook from %s.'):format(GetPlayerName(src) or 'someone'), 'success')
+    TriggerClientEvent('QBCore:Notify', src, 'Created a sharable note item.', 'success')
+end)
+
+RegisterNetEvent('qb-notebook:server:ImportNoteItem', function(data)
+    local src = source
+    local Player = QBCore.Functions.GetPlayer(src)
+    if not Player then return end
+    if type(data) ~= 'table' then return end
+
+    local notebookId = data.notebookId
+    local notebookSlot = tonumber(data.notebookSlot)
+    local noteSlot = tonumber(data.noteSlot)
+
+    if not notebookId or not noteSlot then return end
+
+    local notebookItem = getNotebookItem(Player, notebookId, notebookSlot)
+    if not notebookItem then
+        TriggerClientEvent('QBCore:Notify', src, 'Notebook not found.', 'error')
+        return
+    end
+
+    local noteItem = getItemByNameAndSlot(Player, Config.NoteItemName, noteSlot)
+    if not noteItem then
+        TriggerClientEvent('QBCore:Notify', src, 'Note item not found.', 'error')
+        return
+    end
+
+    local info = noteItem.info or {}
+    local content = truncate(info.noteContent or '', Config.MaxCharacters)
+    if content == '' then
+        TriggerClientEvent('QBCore:Notify', src, 'That note item has no content.', 'error')
+        return
+    end
+
+    local title = truncate(info.noteTitle or 'Imported Note', Config.MaxTitleLength)
+
+    local pages = getNotebookPages(notebookId)
+    if #pages >= Config.MaxPages then
+        TriggerClientEvent('QBCore:Notify', src, 'Notebook is at max pages.', 'error')
+        return
+    end
+
+    pages[#pages + 1] = {
+        id = createPageId(),
+        title = title,
+        content = content
+    }
+
+    local normalized = saveNotebookPages(notebookId, pages)
+
+    local removed = Player.Functions.RemoveItem(Config.NoteItemName, 1, noteSlot)
+    if not removed then
+        TriggerClientEvent('QBCore:Notify', src, 'Failed to consume note item.', 'error')
+        return
+    end
+
+    local noteDef = QBCore.Shared.Items[Config.NoteItemName]
+    if noteDef then
+        TriggerClientEvent('inventory:client:ItemBox', src, noteDef, 'remove', 1)
+    end
+
+    TriggerClientEvent('qb-notebook:client:ImportedNote', src, normalized)
+    TriggerClientEvent('QBCore:Notify', src, 'Imported note into notebook.', 'success')
 end)
