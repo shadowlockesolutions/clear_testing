@@ -5,10 +5,15 @@ lua54 'yes'
 
 author 'Codex'
 description 'QBCore notebook item with persistent notes and transferable ownership'
-version '1.0.0'
+version '1.0.1'
+
+dependencies {
+    'qb-core',
+    'qb-inventory',
+    'oxmysql'
+}
 
 shared_scripts {
-    '@qb-core/shared/locale.lua',
     'config.lua'
 }
 

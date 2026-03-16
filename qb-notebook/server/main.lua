@@ -1,5 +1,11 @@
 local QBCore = exports['qb-core']:GetCoreObject()
 
+
+AddEventHandler('onResourceStart', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    print(('[qb-notebook] started. item=%s'):format(Config.ItemName))
+end)
+
 local function createNotebookId(src)
     return ('NB-%s-%s-%s'):format(src, os.time(), math.random(100000, 999999))
 end
@@ -53,6 +59,11 @@ local function upsertNotebook(noteId, content)
 end
 
 QBCore.Functions.CreateUseableItem(Config.ItemName, function(source, item)
+    if not item then
+        TriggerClientEvent('QBCore:Notify', source, 'Notebook item data was not found.', 'error')
+        return
+    end
+
     local Player = QBCore.Functions.GetPlayer(source)
     if not Player then return end
 
@@ -71,6 +82,11 @@ QBCore.Functions.CreateUseableItem(Config.ItemName, function(source, item)
     end
 
     local content = MySQL.scalar.await('SELECT content FROM notebook_notes WHERE notebook_id = ?', { notebookId }) or ''
+
+    if not notebookId then
+        TriggerClientEvent('QBCore:Notify', source, 'Notebook ID could not be generated.', 'error')
+        return
+    end
 
     TriggerClientEvent('qb-notebook:client:OpenNotebook', source, {
         notebookId = notebookId,

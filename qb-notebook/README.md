@@ -34,3 +34,9 @@ ensure qb-notebook
 ## Notes
 - Requires `qb-core`, `qb-inventory`, and `oxmysql`.
 - Share distance and limits are configurable in `config.lua`.
+
+## Troubleshooting
+- If using the item does nothing, check server console for `[qb-notebook] started. item=notebook` after resource start.
+- Confirm your item key exactly matches `Config.ItemName` in `config.lua` (default: `notebook`).
+- Confirm item is `useable = true` in `qb-core/shared/items.lua`.
+- Ensure resource order includes `ensure qb-core`, `ensure qb-inventory`, `ensure oxmysql`, then `ensure qb-notebook`.
