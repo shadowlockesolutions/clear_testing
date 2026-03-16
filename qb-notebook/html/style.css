@@ -1,0 +1,177 @@
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.notebook-card {
+  width: min(1100px, 94vw);
+  height: min(760px, 90vh);
+  background: #efe8d2;
+  border: 2px solid #3e3425;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  padding: 16px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar h1 {
+  margin: 0;
+}
+
+#notebook-id {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.workspace {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 12px;
+}
+
+.index-panel,
+.editor-panel {
+  border: 1px solid #9c8d63;
+  border-radius: 8px;
+  background: #fefcf2;
+  padding: 10px;
+}
+
+.index-panel {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+  gap: 10px;
+}
+
+.index-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.index-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+#page-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#page-list li {
+  border: 1px solid #c3b183;
+  border-radius: 6px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+#page-list li.active {
+  background: #ded0a8;
+  border-color: #7a6533;
+}
+
+.editor-panel {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  min-height: 0;
+}
+
+#page-title,
+#content,
+button {
+  border: 1px solid #6f6243;
+  border-radius: 6px;
+}
+
+#page-title {
+  height: 38px;
+  padding: 0 10px;
+}
+
+#content {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  padding: 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button {
+  height: 36px;
+  padding: 0 12px;
+  background: #5b4f34;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}
+
+button.danger {
+  background: #8a2d2d;
+}
+
+.import-offer {
+  border: 1px solid #7a6533;
+  border-radius: 8px;
+  background: #fff4cb;
+  padding: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.import-offer p {
+  margin: 0;
+}
+
+.import-offer > div {
+  display: flex;
+  gap: 8px;
+}
