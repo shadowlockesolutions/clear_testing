@@ -1,7 +1,50 @@
 local QBCore = exports['qb-core']:GetCoreObject()
 
+local function safeQuery(query)
+    local ok, result = pcall(function()
+        return MySQL.query.await(query)
+    end)
+
+    if ok then
+        return true, result
+    end
+
+    print(('[qb-notebook] SQL error on query `%s`: %s'):format(query, tostring(result)))
+    return false, nil
+end
+
+local function ensureSchema()
+    safeQuery([[CREATE TABLE IF NOT EXISTS `notebook_notes` (
+        `notebook_id` VARCHAR(64) NOT NULL,
+        `content` LONGTEXT NULL,
+        `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`notebook_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;]])
+
+    local ok, columns = safeQuery("SHOW COLUMNS FROM notebook_notes")
+    if not ok or type(columns) ~= 'table' then
+        return
+    end
+
+    local hasPages = false
+    for _, col in ipairs(columns) do
+        if col.Field == 'pages' then
+            hasPages = true
+            break
+        end
+    end
+
+    if not hasPages then
+        local altered = safeQuery("ALTER TABLE notebook_notes ADD COLUMN pages LONGTEXT NULL AFTER notebook_id")
+        if altered then
+            print('[qb-notebook] Added missing `pages` column to notebook_notes table.')
+        end
+    end
+end
+
 AddEventHandler('onResourceStart', function(resource)
     if resource ~= GetCurrentResourceName() then return end
+    ensureSchema()
     print(('[qb-notebook] started. notebook=%s note=%s'):format(Config.ItemName, Config.NoteItemName))
 end)
 
@@ -98,13 +141,18 @@ local function normalizePages(rawPages)
 end
 
 local function getNotebookPages(notebookId)
-    local raw = MySQL.scalar.await('SELECT pages FROM notebook_notes WHERE notebook_id = ?', { notebookId })
+    local raw
+    local ok = pcall(function()
+        raw = MySQL.scalar.await('SELECT pages FROM notebook_notes WHERE notebook_id = ?', { notebookId })
+    end)
 
-    if raw and raw ~= '' then
+    if ok and raw and raw ~= '' then
         local decoded = json.decode(raw)
         if type(decoded) == 'table' then
             return normalizePages(decoded)
         end
+    elseif not ok then
+        ensureSchema()
     end
 
     local legacyContent = MySQL.scalar.await('SELECT content FROM notebook_notes WHERE notebook_id = ?', { notebookId })
@@ -131,7 +179,14 @@ local function saveNotebookPages(notebookId, pages)
         ON DUPLICATE KEY UPDATE pages = VALUES(pages), updated_at = CURRENT_TIMESTAMP
     ]]
 
-    MySQL.insert.await(sql, { notebookId, encoded })
+    local saved = pcall(function()
+        MySQL.insert.await(sql, { notebookId, encoded })
+    end)
+
+    if not saved then
+        ensureSchema()
+        MySQL.insert.await(sql, { notebookId, encoded })
+    end
 
     return normalized
 end

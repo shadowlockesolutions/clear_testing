@@ -49,3 +49,10 @@ ensure qb-notebook
 ## Notes
 - Requires `qb-core`, `qb-inventory`, and `oxmysql`.
 - Existing old single-page `content` rows are auto-read once as an imported page for backward compatibility.
+
+## Database migration note
+If you already had an older `notebook_notes` table without the `pages` column, this resource now auto-migrates it on start by adding `pages` for multi-page storage. You can also run this manually:
+
+```sql
+ALTER TABLE notebook_notes ADD COLUMN pages LONGTEXT NULL AFTER notebook_id;
+```
